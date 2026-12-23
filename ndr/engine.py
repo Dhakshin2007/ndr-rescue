@@ -132,10 +132,10 @@ class Engine:
                     say("close_polite"); self.setc(cid, state="CLOSED", outcome="close_politely"); self.ev(sid, "CONVERSATION_CLOSED", "Customer declined re-attempt"); return self.flush(cid, out)
                 else: return self.offtopic(c, sl, n, text, out)
             elif mode == "refused":
-                if n["date"] or n["slot"]: mode = "reattempt"; switched = True
-                elif n["ret"] or n["no"]:
+                if n["ret"] or n["no"]:
                     sl.update(action="rto", payload={}); self.setc(cid, mode="rto", state="AWAITING_CONFIRMATION", slots=json.dumps(sl)); c = self.conv(cid)
                     say("confirm_rto"); return self.flush(cid, out)
+                elif n["date"] or n["slot"] or n["redeliver"]: mode = "reattempt"; switched = True
                 else: return self.offtopic(c, sl, n, text, out)
             elif mode == "cod":
                 if n["date"] or n["slot"]: mode = "reattempt"; switched = True

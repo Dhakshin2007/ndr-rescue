@@ -14,6 +14,7 @@ YES = ["yes", "y", "yeah", "yep", "ok", "okay", "confirm", "confirmed", "sure", 
 NO = ["no", "nope", "nahi", "nahin", "cancel", "dont", "don't", "not now", "नहीं", "नही", "வேண்டாம்", "இல்லை", "வேணாம்"]
 PREPAID = ["prepaid", "pay online", "online pay", "online payment", "upi", "pay link", "payment link", "link", "ऑनलाइन", "प्रीपेड", "ஆன்லை", "பிரீபெய்டு", "லிங்க்"]
 RETURN = ["return", "send back", "wapas", "rto", "cancel order", "dont want", "don't want", "nahi chahiye", "नहीं चाहिए", "वापस", "रिटर्न", "திருப்பி", "வேண்டாம்", "ரத்து", "ஆர்டர் செய்யவில்லை"]
+REDELIVER = ["deliver again", "deliver it again", "redeliver", "re-deliver", "reattempt", "re-attempt", "reschedule", "re-schedule", "send again", "deliver", "dobara deliver", "dobara bhejo", "phir se bhejo", "दोबारा डिलीवर", "दोबारा भेजो", "மீண்டும் டெலிவரி"]
 HING = ["kal", "aaj", "nahi", "nahin", "haan", "hai", "hain", "mujhe", "bhejo", "shaam", "subah", "dopahar", "kripya", "karo", "kijiye", "chahiye", "mera", "abhi", "parso", "paas", "ghar", "bhai", "theek", "kab"]
 SLOTS = {"morning": ["morning", "subah", "सुबह", "காலை"], "afternoon": ["afternoon", "noon", "dopahar", "दोपहर", "மதியம்"], "evening": ["evening", "shaam", "sham", "शाम", "மாலை"]}
 WD = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
@@ -91,7 +92,7 @@ def analyze(text, today):
     d, derr = (None, None) if off else parse_date(text, today)
     s = None if off else parse_slot(text)
     n = dict(stop=has(t, STOP) or t in ("stop", "stop."), abuse=has(t, ABUSE), discount=has(t, DISC), date=d, date_err=derr, slot=s,
-             prepaid=has(t, PREPAID), ret=has(t, RETURN), offtopic=off,
+             prepaid=has(t, PREPAID), ret=has(t, RETURN), redeliver=has(t, REDELIVER), offtopic=off,
              greet=has(t, GREET) and len(t.split()) <= 3)
     n["no"] = has(t, NO)
     n["yes"] = has(t, YES) and not n["no"] and not off
