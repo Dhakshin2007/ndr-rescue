@@ -24,6 +24,9 @@ def make_handler(eng):
             tok = (self.headers.get("Authorization") or "").replace("Bearer ", "")
             return hmac.compare_digest(tok, config.cfg()["OPS_TOKEN"])
         def do_OPTIONS(self): self.out(204, b"")
+        def do_HEAD(self):
+            self.send_response(200 if urlparse(self.path).path in ("/", "/api/health", "/chat.html") else 404)
+            self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", "0"); self.end_headers()
         def do_GET(self): self.route("GET")
         def do_POST(self): self.route("POST")
         def route(self, m):
