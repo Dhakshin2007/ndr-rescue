@@ -94,6 +94,25 @@ class Engine:
                 say("already"); return self.flush(cid, out)
             if n["discount"]:
                 say("discount"); self.setc(cid, outcome="no_promise"); out.append(self.prompt(c, sl)); return self.flush(cid, out)
+            if sl.get("menu_open") and text.strip().rstrip(".") in ("1", "2", "3", "4"):
+                choice = text.strip().rstrip(".")
+                sl.pop("menu_open", None)
+                if choice == "1":
+                    self.setc(cid, mode="reattempt", state="COLLECTING_INFORMATION", slots=json.dumps({k: v for k, v in sl.items() if k not in ("action", "payload", "asking")}))
+                    say("ask_when"); return self.flush(cid, out)
+                if choice == "2":
+                    self.setc(cid, mode="address", state="COLLECTING_INFORMATION", slots=json.dumps({"asking": "house"}))
+                    say("ask_house"); return self.flush(cid, out)
+                if choice == "3":
+                    self.setc(cid, state="HUMAN_TAKEOVER", needs_human=1, slots=json.dumps(sl))
+                    self.ev(sid, "HUMAN_TAKEOVER", "Customer requested executive")
+                    out.append(("ACK", t(c["language"], "handoff"))); return self.flush(cid, out)
+                self.setc(cid, slots=json.dumps(sl))
+                say("ask_other"); return self.flush(cid, out)
+            if n["greet"] and c["state"] != "AWAITING_CONFIRMATION" and not (n["date"] or n["slot"] or n["yes"] or n["no"] or n["prepaid"] or n["ret"]):
+                sl["menu_open"] = True
+                self.setc(cid, slots=json.dumps(sl))
+                say("menu"); return self.flush(cid, out)
             mode = c["mode"]; switched = False
             if c["state"] == "AWAITING_CONFIRMATION":
                 short = len(text.split()) <= 3

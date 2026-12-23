@@ -7,6 +7,7 @@ def has(t, words):
     return False
 STOP = ["stop", "unsubscribe", "opt out", "optout", "dont message", "don't message", "do not message", "mat bhejo", "message mat", "மெசேஜ் அனுப்பாதீர்கள்", "நிறுத்து", "रोकिए संदेश"]
 ABUSE = ["idiot", "idiots", "stupid", "fuck", "fucking", "bastard", "shit", "bc", "mc", "chutiya", "madarchod", "bhenchod", "harami", "useless", "moron", "go to hell", "worst company", "pagal", "bekaar", "bekar", "bakwas", "dimaag mat", "கெட்ட வார்த்தை", "முட்டாள்", "பயனற்ற", "தொல்லை", "मूर्ख", "बेवकूफ", "बेकार", "परेशान मत"]
+GREET = ["hi", "hii", "hiii", "hello", "helo", "hey", "namaste", "vanakkam", "नमस्ते", "வணக்கம்", "good morning", "good afternoon", "good evening"]
 OFFTOPIC = ["cricket", "score", "match", "jeeta", "weather", "capital", "joke", "movie", "song", "news", "मैच", "जीता", "क्रिकेट", "மேட்ச்", "ஜெயித்தார்", "கிரிக்கெட்"]
 DISC = ["discount", "refund", "cashback", "coupon", "compensation", "paisa wapas", "paise wapas", "रिफंड", "छूट", "डिस्काउंट", "தள்ளுபடி", "ரீஃபண்ட்", "பணம் திரும்ப"]
 YES = ["yes", "y", "yeah", "yep", "ok", "okay", "confirm", "confirmed", "sure", "haan", "han", "haa", "sahi", "theek", "thik", "ji", "correct", "हाँ", "हां", "ठीक", "जी", "सही", "ஆம்", "சரி", "ஓகே"]
@@ -90,7 +91,8 @@ def analyze(text, today):
     d, derr = (None, None) if off else parse_date(text, today)
     s = None if off else parse_slot(text)
     n = dict(stop=has(t, STOP) or t in ("stop", "stop."), abuse=has(t, ABUSE), discount=has(t, DISC), date=d, date_err=derr, slot=s,
-             prepaid=has(t, PREPAID), ret=has(t, RETURN), offtopic=off)
+             prepaid=has(t, PREPAID), ret=has(t, RETURN), offtopic=off,
+             greet=has(t, GREET) and len(t.split()) <= 3)
     n["no"] = has(t, NO)
     n["yes"] = has(t, YES) and not n["no"] and not off
     return n

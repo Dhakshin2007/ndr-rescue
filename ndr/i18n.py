@@ -51,6 +51,21 @@ add("close_polite", "No problem. We'll close this for now; message us anytime if
 add("reminder", "Reminder: your parcel (AWB {awb}) is waiting. Please reply so we can arrange delivery.", "Reminder: aapka parcel (AWB {awb}) wait kar raha hai. Delivery arrange karne ke liye kripya reply karein.", "अनुस्मारक: आपका पार्सल (AWB {awb}) प्रतीक्षा में है। डिलीवरी तय करने के लिए कृपया जवाब दें।", "நினைவூட்டல்: உங்கள் பார்சல் (AWB {awb}) காத்திருக்கிறது. டெலிவரி ஏற்பாடு செய்ய பதிலளியுங்கள்.")
 add("tms_fail", "We couldn't complete this right now. Our team will follow up with you shortly.", "Abhi yeh complete nahi ho paya. Hamari team jaldi aapse sampark karegi.", "अभी यह पूरा नहीं हो सका। हमारी टीम जल्द आपसे संपर्क करेगी।", "இதை இப்போது முடிக்க இயலவில்லை. எங்கள் குழு விரைவில் தொடர்பு கொள்ளும்.")
 add("already", "This request is already handled. If you need anything else, our team is here to help.", "Yeh request pehle hi handle ho chuki hai. Aur madad chahiye to hamari team hai.", "यह अनुरोध पहले ही निपट चुका है। और मदद चाहिए तो हमारी टीम है।", "இந்த கோரிக்கை ஏற்கனவே முடிந்தது. மேலும் உதவி தேவைப்பட்டால் எங்கள் குழு இருக்கிறது.")
+add("menu",
+ "Hi! How can I help with your parcel? Reply with a number:\n1. Reschedule Delivery\n2. Change Address\n3. Talk to Executive\n4. Others",
+ "Hi! Main aapke parcel mein kaise madad kar sakta hoon? Number likhein:\n1. Delivery Reschedule\n2. Address Badlein\n3. Executive se Baat\n4. Others",
+ "नमस्ते! मैं आपके पार्सल में कैसे मदद कर सकता हूँ? नंबर भेजें:\n1. डिलीवरी रीशेड्यूल\n2. पता बदलें\n3. एग्जीक्यूटिव से बात\n4. अन्य",
+ "வணக்கம்! உங்கள் பார்சலுக்கு எப்படி உதவலாம்? எண்ணை அனுப்புங்கள்:\n1. டெலிவரி தேதி மாற்று\n2. முகவரி மாற்று\n3. அதிகாரியுடன் பேசு\n4. பிற")
+add("handoff",
+ "Sure, I'm connecting you to an executive. Someone from our team will reply here shortly.",
+ "Theek hai, main aapko executive se connect kar raha hoon. Hamari team jaldi yahin reply karegi.",
+ "ठीक है, मैं आपको एग्जीक्यूटिव से जोड़ रहा हूँ। हमारी टीम जल्द यहीं जवाब देगी।",
+ "சரி, உங்களை அதிகாரியுடன் இணைக்கிறேன். எங்கள் குழு விரைவில் இங்கே பதிலளிக்கும்.")
+add("ask_other",
+ "Sure, please share your delivery issue or question in one message and I'll help.",
+ "Zaroor, apni delivery problem ya sawaal ek message mein likhein, main madad karunga.",
+ "जरूर, अपनी डिलीवरी समस्या या सवाल एक संदेश में लिखें, मैं मदद करूँगा।",
+ "நிச்சயமாக, உங்கள் டெலிவரி பிரச்சனை அல்லது கேள்வியை ஒரு செய்தியில் எழுதுங்கள், உதவுகிறேன்.")
 SL = {"en": dict(morning="morning", afternoon="afternoon", evening="evening"), "hing": dict(morning="subah", afternoon="dopahar", evening="shaam"),
       "hi": dict(morning="सुबह", afternoon="दोपहर", evening="शाम"), "ta": dict(morning="காலை", afternoon="மதியம்", evening="மாலை")}
 def t(lang, key, **kw):
