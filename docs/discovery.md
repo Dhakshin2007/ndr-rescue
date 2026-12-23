@@ -1,6 +1,51 @@
-# Sandbox Discovery Notes
+# Discovery Note — Dellivery NDR Rescue
 
-Findings from probing the live Dellivery TMS sandbox at `https://d2fx6o52qv8n2b.cloudfront.net/` and adapting [ndr/tms.py](../ndr/tms.py).
+Findings from the client brief, kickoff call, and probing the live Dellivery TMS sandbox at `https://d2fx6o52qv8n2b.cloudfront.net/`.
+
+## Users & Today's Process
+
+- **Primary users:**
+  - **D2C shoppers (COD orders):** Receive NDR outreach in English, Hindi, Hinglish, or Tamil to fix a failed first delivery attempt without waiting for a phone call.
+  - **Dellivery Ops team:** Currently calls customers manually for ~18% of COD orders that fail on attempt 1 (each RTO costs the brand ₹150–₹200). Uses the Ops Console to monitor metrics, inspect shipment timelines, and take over edge cases.
+  - **D2C brand partners (2,000+ brands):** Define allowed actions, tone, and supported languages per brand.
+- **Today's workflow (pain points):** Failed delivery → manual spreadsheet/TMS queue → manual phone calls (often unanswered or wrong language) → manual re-entry into TMS (risk of wrong dates, unserviceable pincodes, duplicate reschedules, no audit trail).
+
+## Success Metrics
+
+- **RTO rate:** Reduce failed-COD orders turning into RTO (baseline: ~18% first-attempt failure, ₹150–₹200 cost per RTO).
+- **Re-attempt success / rescue rate:** `%` of contacted NDRs with a **verified-in-TMS** rescue action (`reattempt`, `address_update`, or `prepaid`).
+- **Resolution time:** Mean and median minutes from NDR creation to verified resolution.
+- **Human takeover rate:** `%` of contacted conversations escalated to ops (target: low for routine flows, 100% for unverified TMS writes).
+- **Eval accuracy:** Outcome accuracy on the 300-sample multilingual dataset (**300/300 = 100.0%**).
+- **Cost per rescued shipment:** `LLM calls × COST_PER_LLM_CALL_INR / rescued` (₹0.00 in pure rules mode; optional Gemini fallback when configured).
+
+## Scope & Non-Scope
+
+- **In scope (v1):**
+  - Poll paginated NDR events from the Dellivery TMS sandbox with rate limiting (`28 req/min`), retries/backoff, and `ndr_id` deduplication.
+  - Handle all 5 NDR reasons (`CUSTOMER_NOT_REACHABLE`, `ADDRESS_ISSUE`, `FUTURE_DELIVERY_REQUESTED`, `CUSTOMER_REFUSED`, `COD_NOT_READY`) in English, Hindi, Hinglish, and Tamil.
+  - Backend-enforced validation (brand allowed actions, IST date window excluding Sundays, live pincode serviceability), explicit confirmation, idempotent TMS write-backs, and re-read verification.
+  - Single reminder after inactivity + `NO_REPLY` escalation; `STOP` opt-out suppression; PII hashing (`customer_ref`); no refund/discount promises.
+  - Ops Console with filters, timelines, human takeover/resume, and metrics, plus `/api/eval/*` hooks.
+- **Out of scope (v1):**
+  - Live WhatsApp Business API / Meta template approval (simulated via WhatsApp-style web chat `/chat.html`).
+  - Outbound voice calling for non-responders.
+  - Issuing refunds, discounts, or payment gateway checkout hosting (only returns TMS-generated `payment_link`).
+  - Multi-region HA database (uses SQLite for the single-instance pilot).
+
+## Key Risks & Mitigations
+
+| Risk | Mitigation |
+|---|---|
+| Duplicate reschedules on flaky network / lost write response | Deterministic `Idempotency-Key` (`{cid}-{action}-{sha1(payload)[:12]}`) + re-read `GET /v1/shipments/{awb}` before retrying once. |
+| Hallucinated/wrong actions from LLM or NLU | Rules/LLM only propose intent; backend validates and only confirms to customer after `verify_ok()` passes on TMS re-read. |
+| `429` rate limit / `5xx` errors on sandbox | Sliding-window throttle (`28 req/min`), honors `Retry-After`, exponential backoff, escalates unverified writes to `HUMAN_TAKEOVER`. |
+| PII leakage or policy violations | Customer phone numbers are SHA-256 hashed before storage; `STOP` enforces cross-AWB opt-out; discount/refund requests never promise payouts. |
+| Rollout drift across 2,000 brands | Per-brand config (`BRANDS` in `ndr/config.py`) gates allowed actions and languages server-side. |
+
+## Sandbox API Discovery
+
+Findings from probing `https://d2fx6o52qv8n2b.cloudfront.net/` and adapting [ndr/tms.py](../ndr/tms.py).
 
 ## Authentication & Limits
 
