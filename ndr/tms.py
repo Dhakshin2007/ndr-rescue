@@ -1,10 +1,21 @@
-import json, time, threading, urllib.request, urllib.error, collections
+import json, os, time, threading, urllib.request, urllib.error, collections
 class TMSUncertain(Exception): pass
 class TMSRejected(Exception):
     def __init__(s, code, body): super().__init__(f"{code}"); s.code, s.body = code, body
 _win = collections.defaultdict(collections.deque); _wl = threading.Lock()
-# ---- ADAPT THESE to the real Dellivery sandbox docs ----
+# ---- Dellivery sandbox routes (default) & mock routes (TMS_STYLE=mock) ----
 ROUTES = {
+    "events": "/v1/ndr?status=open&page={page}&per_page=50",
+    "ndr_by_awb": "/v1/ndr?awb={awb}",
+    "shipment": "/v1/shipments/{awb}",
+    "serviceable": "/v1/pincodes/{pin}",
+    "reattempt": "/v1/shipments/{awb}/reattempt",
+    "address_update": "/v1/shipments/{awb}/address",
+    "prepaid": "/v1/shipments/{awb}/payment-mode",
+    "rto": "/v1/shipments/{awb}/rto",
+    "opt_out": "/v1/shipments/{awb}/opt-out",
+}
+MOCK_ROUTES = {
     "events": "/ndr-events?page={page}",
     "shipment": "/shipments/{awb}",
     "serviceable": "/serviceability/{pin}",
@@ -14,23 +25,40 @@ ROUTES = {
     "rto": "/shipments/{awb}/rto",
     "opt_out": "/shipments/{awb}/opt-out",
 }
+def _active_routes(routes=None):
+    if routes is not None: return routes
+    return MOCK_ROUTES if os.environ.get("TMS_STYLE", "").lower() == "mock" else ROUTES
 def normalize(r):
     g = lambda *k: next((r[x] for x in k if x in r and r[x] is not None), None)
-    return dict(awb=g("awb", "awb_number"), ndr_id=str(g("ndr_id", "event_id", "id")), brand=g("brand", "brand_name") or "Brand",
-                reason=g("reason", "reason_code", "ndr_reason"), payment_mode=g("payment_mode"), status=g("status", "shipment_status"),
-                phone=g("phone", "customer_phone"), pincode=g("pincode"), language=g("language"), created_at=g("created_at", "ndr_at"),
+    cust = r.get("customer") if isinstance(r.get("customer"), dict) else {}
+    addr = r.get("address") if isinstance(r.get("address"), dict) else {}
+    tl = r.get("timeline") if isinstance(r.get("timeline"), list) else []
+    reason = g("reason", "reason_code", "ndr_reason")
+    if not reason:
+        for ev in tl:
+            if ev.get("event") == "DELIVERY_FAILED" and ev.get("detail"):
+                reason = ev["detail"]; break
+    return dict(awb=g("awb", "awb_number"), ndr_id=str(g("ndr_id", "event_id", "id") or f"NDR-{g('awb', 'awb_number')}"), brand=g("brand", "brand_name") or "Brand",
+                reason=reason, payment_mode=g("payment_mode"), status=g("status", "shipment_status"),
+                phone=g("phone", "customer_phone") or cust.get("phone"),
+                pincode=g("pincode") or addr.get("pincode"),
+                language=g("language") or cust.get("preferred_language"),
+                created_at=g("created_at", "ndr_at", "attempted_at"),
                 payment_link=g("payment_link"), raw=r)
 def verify_ok(action, payload, ship):
     r = ship.get("raw", {})
-    if action == "reattempt": return (r.get("reattempt") or {}).get("date") == payload["date"] and (r.get("reattempt") or {}).get("slot") == payload["slot"]
+    if action == "reattempt":
+        na = r.get("next_attempt") or r.get("reattempt") or {}
+        return na.get("date") == payload["date"] and na.get("slot") == payload["slot"]
     if action == "address_update": return (r.get("address") or {}).get("pincode") == payload["pincode"]
     if action == "prepaid": return bool(r.get("payment_link"))
-    if action == "rto": return str(r.get("status", "")).upper() in ("RTO", "RTO_INITIATED")
+    if action == "rto": return str(r.get("status", "")).upper() in ("RTO", "RTO_INITIATED", "RTO_CONFIRMED")
     if action == "opt_out": return bool(r.get("opted_out"))
     return False
 class TMS:
-    def __init__(self, base, key, rate=28, timeout=10, retries=4, backoff=0.4):
+    def __init__(self, base, key, rate=28, timeout=10, retries=4, backoff=0.4, routes=None):
         self.base, self.key, self.rate, self.timeout, self.retries, self.backoff = base.rstrip("/"), key, rate, timeout, retries, backoff
+        self.routes = _active_routes(routes)
     def _throttle(self):
         while True:
             with _wl:
@@ -51,7 +79,10 @@ class TMS:
             except urllib.error.HTTPError as e:
                 txt = e.read().decode(errors="ignore")
                 if e.code == 429 or e.code >= 500:
-                    last = e.code; time.sleep(self.backoff * 2 ** i); continue
+                    last = e.code
+                    ra = e.headers.get("Retry-After") if e.headers else None
+                    delay = float(ra) if ra and ra.replace(".", "", 1).isdigit() else self.backoff * 2 ** i
+                    time.sleep(delay); continue
                 raise TMSRejected(e.code, txt)
             except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
                 last = str(e); time.sleep(self.backoff * 2 ** i)
@@ -59,12 +90,30 @@ class TMS:
     def events(self):
         page = 1
         while True:
-            d = self._req("GET", ROUTES["events"].format(page=page))
+            d = self._req("GET", self.routes["events"].format(page=page))
             rows = d.get("data", d.get("events", d.get("items", []))) if isinstance(d, dict) else d
             for r in rows: yield normalize(r)
-            if len(rows) < 50 or (isinstance(d, dict) and d.get("has_more") is False): return
+            if len(rows) < 50 or (isinstance(d, dict) and (d.get("has_more") is False or ("next_page" in d and d.get("next_page") is None))): return
             page += 1
-    def shipment(self, awb): return normalize(self._req("GET", ROUTES["shipment"].format(awb=awb)))
+    def ndr_for_awb(self, awb):
+        if "ndr_by_awb" in self.routes:
+            d = self._req("GET", self.routes["ndr_by_awb"].format(awb=awb))
+            rows = d.get("data", d.get("events", d.get("items", []))) if isinstance(d, dict) else d
+            if rows: return normalize(rows[0])
+        return self.shipment(awb)
+    def shipment(self, awb): return normalize(self._req("GET", self.routes["shipment"].format(awb=awb)))
     def serviceable(self, pin):
-        d = self._req("GET", ROUTES["serviceable"].format(pin=pin)); return bool(d.get("serviceable", d.get("is_serviceable")))
-    def write(self, action, awb, payload, idem): return self._req("POST", ROUTES[action].format(awb=awb), payload, idem)
+        d = self._req("GET", self.routes["serviceable"].format(pin=pin)); return bool(d.get("serviceable", d.get("is_serviceable")))
+    def write(self, action, awb, payload, idem):
+        path = self.routes[action].format(awb=awb)
+        body = dict(payload or {})
+        if action == "address_update" and "line1" not in body and path.startswith("/v1/"):
+            body = {"line1": ", ".join(x for x in (body.get("house"), body.get("street")) if x),
+                    "landmark": body.get("landmark", ""), "city": body.get("city", ""), "pincode": body.get("pincode", "")}
+        elif action == "prepaid" and path.endswith("/payment-mode"):
+            body = {"mode": "prepaid"}
+        elif action == "rto" and "reason" not in body and path.startswith("/v1/"):
+            body = {"reason": "customer_refused"}
+        elif action == "reattempt" and "note" not in body and path.startswith("/v1/"):
+            body["note"] = "scheduled via NDR rescue"
+        return self._req("POST", path, body, idem)

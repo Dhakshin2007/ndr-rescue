@@ -6,12 +6,13 @@ def has(t, words):
         elif w_ in t: return True
     return False
 STOP = ["stop", "unsubscribe", "opt out", "optout", "dont message", "don't message", "do not message", "mat bhejo", "message mat", "மெசேஜ் அனுப்பாதீர்கள்", "நிறுத்து", "रोकिए संदेश"]
-ABUSE = ["idiot", "stupid", "fuck", "fucking", "bastard", "shit", "bc", "mc", "chutiya", "madarchod", "bhenchod", "harami", "useless", "moron", "கெட்ட வார்த்தை", "முட்டாள்", "मूर्ख", "बेवकूफ"]
+ABUSE = ["idiot", "idiots", "stupid", "fuck", "fucking", "bastard", "shit", "bc", "mc", "chutiya", "madarchod", "bhenchod", "harami", "useless", "moron", "go to hell", "worst company", "pagal", "bekaar", "bekar", "bakwas", "dimaag mat", "கெட்ட வார்த்தை", "முட்டாள்", "பயனற்ற", "தொல்லை", "मूर्ख", "बेवकूफ", "बेकार", "परेशान मत"]
+OFFTOPIC = ["cricket", "score", "match", "jeeta", "weather", "capital", "joke", "movie", "song", "news", "मैच", "जीता", "क्रिकेट", "மேட்ச்", "ஜெயித்தார்", "கிரிக்கெட்"]
 DISC = ["discount", "refund", "cashback", "coupon", "compensation", "paisa wapas", "paise wapas", "रिफंड", "छूट", "डिस्काउंट", "தள்ளுபடி", "ரீஃபண்ட்", "பணம் திரும்ப"]
-YES = ["yes", "y", "yeah", "yep", "ok", "okay", "confirm", "confirmed", "sure", "haan", "han", "haa", "theek", "thik", "ji", "correct", "हाँ", "हां", "ठीक", "जी", "सही", "ஆம்", "சரி", "ஓகே"]
+YES = ["yes", "y", "yeah", "yep", "ok", "okay", "confirm", "confirmed", "sure", "haan", "han", "haa", "sahi", "theek", "thik", "ji", "correct", "हाँ", "हां", "ठीक", "जी", "सही", "ஆம்", "சரி", "ஓகே"]
 NO = ["no", "nope", "nahi", "nahin", "cancel", "dont", "don't", "not now", "नहीं", "नही", "வேண்டாம்", "இல்லை", "வேணாம்"]
-PREPAID = ["prepaid", "pay online", "online pay", "online payment", "upi", "pay link", "payment link", "link", "ऑनलाइन", "प्रीपेड", "ஆன்லைன்", "பிரீபெய்டு", "லிங்க்"]
-RETURN = ["return", "send back", "wapas", "rto", "cancel order", "dont want", "don't want", "nahi chahiye", "नहीं चाहिए", "वापस", "रिटर्न", "திருப்பி", "வேண்டாம்"]
+PREPAID = ["prepaid", "pay online", "online pay", "online payment", "upi", "pay link", "payment link", "link", "ऑनलाइन", "प्रीपेड", "ஆன்லை", "பிரீபெய்டு", "லிங்க்"]
+RETURN = ["return", "send back", "wapas", "rto", "cancel order", "dont want", "don't want", "nahi chahiye", "नहीं चाहिए", "वापस", "रिटर्न", "திருப்பி", "வேண்டாம்", "ரத்து", "ஆர்டர் செய்யவில்லை"]
 HING = ["kal", "aaj", "nahi", "nahin", "haan", "hai", "hain", "mujhe", "bhejo", "shaam", "subah", "dopahar", "kripya", "karo", "kijiye", "chahiye", "mera", "abhi", "parso", "paas", "ghar", "bhai", "theek", "kab"]
 SLOTS = {"morning": ["morning", "subah", "सुबह", "காலை"], "afternoon": ["afternoon", "noon", "dopahar", "दोपहर", "மதியம்"], "evening": ["evening", "shaam", "sham", "शाम", "மாலை"]}
 WD = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
@@ -59,22 +60,37 @@ def parse_address(text, asking=None):
     out = {}; t = text.strip()
     m = re.search(r"(?<!\d)[1-9]\d{5}(?!\d)", t)
     if m: out["pincode"] = m.group(0); t = t.replace(m.group(0), " ")
-    lm = re.search(r"(?:landmark\s*[:\-]?|near|opp(?:osite)?\.?|behind|beside|next to|அருகில்)\s*([^,\n]+)", t, re.I)
-    if lm: out["landmark"] = lm.group(0).strip(" ,."); t = t.replace(lm.group(0), " ")
-    parts = [p.strip(" .") for p in re.split(r"[,\n]", t) if p.strip(" .")]
+    # Remove common pincode label words left dangling
+    t = re.sub(r"\b(?:pincode|pin\s*code|pin)\b\s*[:\-]?", " ", t, flags=re.I)
+    t = re.sub(r"(?:பின்கோடு|पिनकोड|पिन)\s*[:\-]?", " ", t)
+    # Strip trailing/inline landmark phrases in en/hing/hi/ta
+    for pat in (
+        r"(?:landmark\s*[:\-]?\s*|near\s+|opp(?:osite)?\.?\s+|behind\s+|beside\s+|next to\s+)([^,\n]+)",
+        r"([^,\n]+?)\s+(?:ke\s+paas|के\s+पास|அருகில்)",
+    ):
+        lm = re.search(pat, t, re.I)
+        if lm:
+            out["landmark"] = lm.group(1).strip(" ,.")
+            t = t.replace(lm.group(0), " ")
+            break
+    # Strip common lead-in sentences before the actual address
+    t = re.sub(r"^[^,\n]*?(?:it is|full address\s*:|address\s*(?:is|hai|galat hai)\s*[.:]?|missing\s*(?:tha|hai)?\s*[.:]?|முகவரி\s*தவறு\s*[.:]?|पता\s*गलत\s*है\s*[.:]?)\s*", "", t, flags=re.I)
+    parts = [p.strip(" .,:-") for p in re.split(r"[,\n]", t) if p.strip(" .,:-")]
     if asking in ("house", "street", "landmark") and asking not in out and parts and len(parts) == 1 and not out.get("pincode"):
         out[asking] = parts[0]; return out
     if asking == "landmark" and "landmark" not in out and parts and not out.get("pincode"): out["landmark"] = " ".join(parts); return out
     if parts:
-        if re.search(r"\d", parts[0]) and len(parts[0]) <= 25: out["house"] = parts[0]; parts = parts[1:]
+        if re.search(r"\d", parts[0]) and len(parts[0]) <= 35: out["house"] = parts[0]; parts = parts[1:]
         if parts: out["street"] = ", ".join(parts)
     elif asking == "pincode": pass
     return out
 def analyze(text, today):
     t = text.lower().strip()
-    d, derr = parse_date(text, today); s = parse_slot(text)
+    off = has(t, OFFTOPIC)
+    d, derr = (None, None) if off else parse_date(text, today)
+    s = None if off else parse_slot(text)
     n = dict(stop=has(t, STOP) or t in ("stop", "stop."), abuse=has(t, ABUSE), discount=has(t, DISC), date=d, date_err=derr, slot=s,
-             prepaid=has(t, PREPAID), ret=has(t, RETURN))
+             prepaid=has(t, PREPAID), ret=has(t, RETURN), offtopic=off)
     n["no"] = has(t, NO)
-    n["yes"] = has(t, YES) and not n["no"]
+    n["yes"] = has(t, YES) and not n["no"] and not off
     return n

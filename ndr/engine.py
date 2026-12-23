@@ -55,7 +55,7 @@ class Engine:
             self.setc(cid, state="WAITING_FOR_CUSTOMER"); self.ev(sid, "CUSTOMER_CONTACTED", "Customer contacted")
         return cid
     def start_for_awb(self, awb, key):
-        tms = self.tms_for(key); e = tms.shipment(awb)
+        tms = self.tms_for(key); e = tms.ndr_for_awb(awb) if hasattr(tms, "ndr_for_awb") else tms.shipment(awb)
         s = self.db.one("SELECT id FROM shipments WHERE ndr_id=?", (e["ndr_id"],))
         if not s: self.start(e); s = self.db.one("SELECT id FROM shipments WHERE ndr_id=?", (e["ndr_id"],))
         if not s: return None, []
@@ -86,10 +86,10 @@ class Engine:
             if L != c["language"]: self.setc(cid, language=L); c = self.conv(cid)
             today = config.now().date(); n = nlu.analyze(text, today); sl = json.loads(c["slots"] or "{}"); out = []
             def say(key, **kw): out.append(t(c["language"], key, **kw))
-            if n["stop"]:
-                self.do(c, "opt_out", {}, out); return self.flush(cid, out)
             if n["abuse"]:
                 say("abuse"); self.setc(cid, state="CLOSED", outcome="close_politely"); self.ev(sid, "CONVERSATION_CLOSED", "Closed after abusive message"); return self.flush(cid, out)
+            if n["stop"]:
+                self.do(c, "opt_out", {}, out); return self.flush(cid, out)
             if c["state"] in ("RESOLVED", "CLOSED"):
                 say("already"); return self.flush(cid, out)
             if n["discount"]:

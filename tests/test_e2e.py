@@ -1,5 +1,5 @@
 import os, json, sys, urllib.request, urllib.error, tempfile, datetime as dt
-os.environ.update(FAKE_NOW="2026-12-24T10:00:00", TMS_RATE_PER_MIN="100000", OPS_TOKEN="tok", TMS_BASE_URL="http://127.0.0.1:9101", REMINDER_MINUTES="60")
+os.environ.update(FAKE_NOW="2026-12-24T10:00:00", TMS_RATE_PER_MIN="100000", OPS_TOKEN="tok", TMS_BASE_URL="http://127.0.0.1:9101", REMINDER_MINUTES="60", TMS_STYLE="mock")
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import pytest, mock_tms
 from ndr import server, config
