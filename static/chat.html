@@ -1,0 +1,10 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Delivery help</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font:15px system-ui;background:#e5ddd5;margin:0;display:flex;flex-direction:column;height:100vh}#h{background:#075e54;color:#fff;padding:12px}#log{flex:1;overflow:auto;padding:10px}
+.m{max-width:75%;margin:5px 0;padding:8px 10px;border-radius:8px;white-space:pre-wrap}.u{background:#dcf8c6;margin-left:auto}.a{background:#fff}#f{display:flex;padding:8px;gap:6px;background:#f0f0f0}#f input{flex:1;padding:10px}</style></head><body>
+<div id="h">Dellivery · Delivery help</div><div id="log"></div>
+<form id="s" style="padding:8px;background:#f0f0f0"><input id="awb" placeholder="AWB" required> <input id="key" placeholder="TMS API key" value="test-key"> <button>Start</button></form>
+<form id="f" hidden><input id="t" placeholder="Type a message (English / हिंदी / Hinglish / தமிழ்)" autocomplete="off"><button>Send</button></form>
+<script>let cid;const L=document.getElementById("log");const add=(x,c)=>{const d=document.createElement("div");d.className="m "+c;d.textContent=x;L.appendChild(d);L.scrollTop=1e9};
+const post=(p,b)=>fetch(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(r=>r.json());
+s.onsubmit=async e=>{e.preventDefault();const r=await post("/api/eval/conversations",{awb:awb.value,tms_api_key:key.value});if(!r.conversation_id)return alert(r.error||"failed");cid=r.conversation_id;r.messages.forEach(m=>add(m.text,"a"));s.hidden=true;f.hidden=false};
+f.onsubmit=async e=>{e.preventDefault();const x=t.value.trim();if(!x)return;t.value="";add(x,"u");const r=await post(`/api/eval/conversations/${cid}/messages`,{text:x});(r.messages||[]).forEach(m=>add(m.text,"a"))};</script></body></html>
